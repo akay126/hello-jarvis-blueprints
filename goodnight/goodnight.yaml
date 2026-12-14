@@ -1,0 +1,102 @@
+blueprint:
+  name: Goodnight, house
+  description: >-
+    One tap from bed puts the house to sleep: lights off, doors locked, shades down,
+    and an optional soft night light so you can find your way.
+    From Hello Jarvis (hello-jarvis.com).
+  domain: automation
+  source_url: https://github.com/akay126/hello-jarvis-blueprints/blob/main/goodnight/goodnight.yaml
+  input:
+    goodnight_trigger:
+      name: What starts goodnight
+      description: >-
+        The tap that starts it, such as a button by the bed, a scene switch double tap,
+        or a voice assistant routine that turns on a helper.
+      selector:
+        trigger: {}
+    lights:
+      name: Lights to turn off
+      selector:
+        target:
+          entity:
+            - domain: light
+    locks:
+      name: Locks to lock
+      default: []
+      selector:
+        entity:
+          domain: lock
+          multiple: true
+    covers:
+      name: Shades or blinds to close
+      default: []
+      selector:
+        entity:
+          domain: cover
+          multiple: true
+    night_light:
+      name: Night light (optional)
+      description: Left on, dim, after everything else turns off.
+      default: ""
+      selector:
+        entity:
+          domain: light
+    night_light_brightness:
+      name: Night light brightness
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 30
+          unit_of_measurement: "%"
+    enabled_helper:
+      name: On/off switch for this routine (optional)
+      description: An input_boolean you can turn off from the dashboard, for example when guests stay over.
+      default: ""
+      selector:
+        entity:
+          domain: input_boolean
+
+mode: single
+
+variables:
+  locks: !input locks
+  covers: !input covers
+  night_light: !input night_light
+  enabled_helper: !input enabled_helper
+
+triggers: !input goodnight_trigger
+
+conditions:
+  - condition: template
+    value_template: "{{ enabled_helper == '' or is_state(enabled_helper, 'on') }}"
+
+actions:
+  - action: light.turn_off
+    target: !input lights
+    data:
+      transition: 3
+  - if:
+      - condition: template
+        value_template: "{{ locks | length > 0 }}"
+    then:
+      - action: lock.lock
+        target:
+          entity_id: "{{ locks }}"
+  - if:
+      - condition: template
+        value_template: "{{ covers | length > 0 }}"
+    then:
+      - action: cover.close_cover
+        target:
+          entity_id: "{{ covers }}"
+  - if:
+      - condition: template
+        value_template: "{{ night_light != '' }}"
+    then:
+      - action: light.turn_on
+        target:
+          entity_id: "{{ night_light }}"
+        data:
+          brightness_pct: !input night_light_brightness
+          transition: 3
